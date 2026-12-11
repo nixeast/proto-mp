@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="description" content="머지 퍼즐 게임의 '다음 목표가 보이지 않는' 문제를 풀어 본 검증용 프로토타입">
+  <title>머지 퍼즐 개선 프로토타입 · Proto-01</title>
+  <style>
+    :root { --bg: #2b2733; --panel: #f7f4ee; --frame: #1d1a22; --text: #2c2a30; --sub: #6b6573; --line: #e2dcd2;
+      --chip: #ece6fb; --chipText: #4a3f8a; --bar: #f3c74b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+    /* Wide screens (B-2): intro on the left, game on the right at full window height, no page scroll. */
+    #page { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 16px; }
+    #intro { width: 360px; flex: none; background: var(--panel); border-radius: 16px; padding: 24px 22px; line-height: 1.65; }
+    #intro h1 { font-size: 21px; margin: 0; line-height: 1.35; }
+    #intro .ver { font-size: 13px; color: var(--sub); font-weight: 400; white-space: nowrap; }
+    #intro p { font-size: 14px; color: var(--sub); margin: 10px 0 0; }
+    #intro h2 { font-size: 14px; margin: 18px 0 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .chip { font-size: 12px; padding: 3px 10px; border-radius: 8px; background: var(--chip); color: var(--chipText); }
+    #intro ul, #intro ol { margin: 0; padding-left: 18px; font-size: 14px; color: var(--sub); }
+    #intro li { margin: 2px 0; }
+    details summary { font-size: 14px; font-weight: 700; margin-top: 18px; cursor: pointer; list-style: none; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: " ▾"; color: var(--sub); }
+    details[open] summary::after { content: " ▴"; }
+    #intro footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--sub); line-height: 1.6; }
+    #frame { position: relative; flex: none; background: var(--frame); border-radius: 6px; overflow: hidden; box-shadow: 0 8px 40px rgba(0,0,0,.45); }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: var(--frame); outline: none; touch-action: none; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+    #loading .bar { width: 60%; height: 12px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+    #fill { width: 0; height: 100%; background: var(--bar); transition: width .15s; }
+    #msg { margin: 0; font-size: 14px; color: #b9b2c4; text-align: center; padding: 0 16px; }
+    #credit { display: none; width: 100%; padding: 10px 16px 18px; font-size: 12px; color: #b9b2c4; line-height: 1.6; }
+    /* Narrow screens (phones): intro on top (short, "how to play" folded), game below fitted to the width. */
+    @media (max-width: 859px) {
+      #page { flex-direction: column; justify-content: flex-start; gap: 12px; padding: 12px 0 0; }
+      #intro { width: calc(100% - 24px); padding: 16px 16px 14px; }
+      #intro h1 { font-size: 18px; }
+      #frame { border-radius: 0; box-shadow: none; }
+      #intro footer { display: none; }
+      #credit { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div id="page">
+    <section id="intro">
+      <h1>머지 퍼즐 개선 프로토타입 <span class="ver">· Proto-01</span></h1>
+      <p>머지 퍼즐 게임을 직접 플레이하며 찾은 문제, <b>"다음에 무엇이 기다리는지 보이지 않아 계속할 기대감이 생기지 않는다"</b>를 풀어 보려고 만든 검증용 프로토타입이에요.</p>
+      <div class="chips"><span class="chip">진행 바</span><span class="chip">미션 팝업</span><span class="chip">광고 보고 미션 클리어</span></div>
+
+      <h2 class="wide-only">개선한 것</h2>
+      <ul class="wide-only">
+        <li>보드 위 진행 바: 모은 별과 미션 구간이 늘 보임</li>
+        <li>미션 팝업: 필요한 별과 미션 클리어 보상을 한눈에</li>
+        <li>광고 보고 미션 클리어: 8시간에 한 번, 남은 시간 표시</li>
+      </ul>
+
+      <details id="how" open>
+        <summary>해 보는 법</summary>
+        <ol>
+          <li>보드 맨 아래 양 끝의 생성기를 탭</li>
+          <li>같은 아이템끼리 끌어서 합치기</li>
+          <li>손님 주문을 완료해 별 모으기</li>
+          <li>위쪽 진행 바에서 미션 완료</li>
+        </ol>
+        <p>맨 아래 줄의 "별 +10", "처음부터"로 세 에피소드 흐름을 빨리 볼 수 있어요. 광고는 실제 광고 없이 2초 기다리는 것으로 대신해요.</p>
+      </details>
+
+      <footer>원작 IP(캐릭터·아트·이름)를 쓰지 않고, 검증할 구조만 직접 만들었어요.<br>글꼴: 나눔고딕 (SIL Open Font License)</footer>
+    </section>
+
+    <div id="frame">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div id="loading"><div class="bar"><div id="fill"></div></div><p id="msg">불러오는 중… 0%</p></div>
+    </div>
+    <footer id="credit">원작 IP(캐릭터·아트·이름)를 쓰지 않고, 검증할 구조만 직접 만들었어요.<br>글꼴: 나눔고딕 (SIL Open Font License)</footer>
+  </div>
+
+  <script>
+    // Game ratio from the prototype layout (ProtoLayout: 1080 x 2340).
+    const RATIO = 1080 / 2340;
+    const WIDE = 860;           // same as the CSS breakpoint
+    const frame = document.getElementById("frame");
+    const canvas = document.getElementById("unity-canvas");
+    const how = document.getElementById("how");
+    const wideOnly = document.querySelectorAll(".wide-only");
+
+    function fit() {
+      const wide = window.innerWidth >= WIDE;
+      let h;
+      if (wide) h = Math.min(window.innerHeight - 32, (window.innerWidth - 360 - 24 - 32) / RATIO);
+      else h = Math.min(window.innerHeight, window.innerWidth / RATIO);
+      frame.style.height = Math.floor(h) + "px";
+      frame.style.width = Math.floor(h * RATIO) + "px";
+      wideOnly.forEach((e) => (e.style.display = wide ? "" : "none"));
+    }
+    window.addEventListener("resize", fit);
+    fit();
+    if (window.innerWidth < WIDE) how.open = false; // phones: game first, how-to folded
+
+    const buildUrl = "Build";
+    const config = {
+      dataUrl: buildUrl + "/WebGL.data.unityweb",
+      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+      codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "Project_MP",
+      productVersion: "1.0",
+      // Sharp on phones and retina screens, but capped so the board stays smooth.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      showBanner: function (msg, type) {
+        if (type === "error") document.getElementById("msg").textContent = "문제가 생겼어요: " + msg;
+        console[type === "error" ? "error" : "warn"](msg);
+      },
+    };
+
+    const script = document.createElement("script");
+    script.src = buildUrl + "/WebGL.loader.js";
+    script.onload = () => {
+      createUnityInstance(canvas, config, (p) => {
+        const pct = Math.round(p * 100);
+        document.getElementById("fill").style.width = pct + "%";
+        document.getElementById("msg").textContent = "불러오는 중… " + pct + "%";
+      }).then(() => {
+        document.getElementById("loading").remove();
+        canvas.focus({ preventScroll: true }); // phones: keep the intro in view (focus would scroll to the game)
+      }).catch((e) => {
+        document.getElementById("msg").textContent = "게임을 불러오지 못했어요: " + e;
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
